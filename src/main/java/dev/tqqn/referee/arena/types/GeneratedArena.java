@@ -6,6 +6,7 @@ import org.bukkit.World;
 import org.bukkit.WorldCreator;
 import org.bukkit.plugin.Plugin;
 
+import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -27,8 +28,10 @@ public class GeneratedArena extends AbstractArena {
 
     @Override
     protected CompletableFuture<World> createWorld() {
+        final Path legacy = worldFolder();
+        final Path dimension = dimensionFolder();
         return CompletableFuture
-                .runAsync(() -> ArenaFiles.delete(worldFolder()), ArenaFiles.async(plugin)) // old world from last run
+                .runAsync(() -> deleteWorldFiles(legacy, dimension), ArenaFiles.async(plugin))
                 .thenApplyAsync(v -> {
                     final World world = creator.createWorld();
                     if (world == null) throw new IllegalStateException("Failed to create world " + worldName);

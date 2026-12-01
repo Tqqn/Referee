@@ -165,6 +165,21 @@ protected List<String> headLore(SkywarsPlayer target, Player online) {
 
 Override `headName` for the name line, `createHead` for a different item, or `apply(player)` for extra spectator items.
 
+## Admin commands
+
+Every match comes with `/referee` (alias `/ref`) for staff, with the permission `referee.admin`:
+
+| Command | What it does |
+|---|---|
+| `/referee info` | The current state, its timer and how many players are playing or spectating |
+| `/referee nextstate` | Skips to the next state |
+| `/referee previousstate` | Goes back to the previous state |
+| `/referee freeze` | Pauses or resumes the current state's timer (and the lobby countdown) |
+| `/referee quickstart` | Starts the lobby countdown at 10 seconds, if there are enough players |
+| `/referee forcestart` | The same, even without enough players |
+
+Don't want them? Override `adminCommands()` to return `false`.
+
 ## Arenas
 
 Two built-in arenas, both throwaway: the world is deleted on `unload()` and before every load.

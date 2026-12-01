@@ -43,7 +43,7 @@ public final class TeleportMenu<P extends MatchPlayer> extends AutoPagedMenu {
             buttons.add(new MenuButton(handler.createHead(target, online.get())).onClick(viewer -> {
                 // target may have died or left since the menu opened
                 final Player now = target.getPlayer().orElse(null);
-                if (now != null && target.getRole() == Role.PLAYING) viewer.teleport(now);
+                if (now != null && target.getRole() == Role.PLAYING) handler.teleport(viewer, now);
                 close();
             }));
         }

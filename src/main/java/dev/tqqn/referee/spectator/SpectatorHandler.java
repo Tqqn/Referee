@@ -4,6 +4,7 @@ import dev.tqqn.referee.match.Match;
 import dev.tqqn.referee.player.MatchPlayer;
 import dev.tqqn.referee.player.Role;
 import dev.tqqn.referee.player.TeamPlayer;
+import dev.tqqn.referee.status.MatchStatus;
 import dev.tqqn.referee.team.MatchTeam;
 import dev.tqqn.satchel.Satchel;
 import dev.tqqn.satchel.util.ItemBuilder;
@@ -33,12 +34,11 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.scoreboard.Team;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 
 /**
  * @author Tqqn (tqqn.dev)
@@ -54,6 +54,11 @@ public class SpectatorHandler<P extends MatchPlayer> implements Listener {
     private final TeleporterItem teleporterItem;
 
     private boolean transparent;
+    private boolean openChatOnEnd;
+
+    /** spectator -> the player their compass points at */
+    private final Map<UUID, UUID> tracking = new HashMap<>();
+    private BukkitTask trackTask;
 
     public SpectatorHandler(Match<P> match) {
         if (!Bukkit.getPluginManager().isPluginEnabled("Satchel")) {
@@ -66,10 +71,13 @@ public class SpectatorHandler<P extends MatchPlayer> implements Listener {
 
     public void register() {
         Bukkit.getPluginManager().registerEvents(this, match.getPlugin());
+        trackTask = Bukkit.getScheduler().runTaskTimer(match.getPlugin(), this::updateCompasses, 10L, 10L);
     }
 
     public void unregister() {
         HandlerList.unregisterAll(this);
+        if (trackTask != null) trackTask.cancel();
+        tracking.clear();
 
         final Team team = Bukkit.getScoreboardManager().getMainScoreboard().getTeam(SPECTATOR_TEAM);
         if (team == null) return;
@@ -86,6 +94,15 @@ public class SpectatorHandler<P extends MatchPlayer> implements Listener {
      */
     public SpectatorHandler<P> setTransparent(boolean transparent) {
         this.transparent = transparent;
+        return this;
+    }
+
+    /**
+     * Once the match is {@code ENDING}, spectators chat in the normal chat again, so everyone can talk about the game.
+     * Off by default: spectator chat stays separate until the match stops.
+     */
+    public SpectatorHandler<P> setOpenChatOnEnd(boolean openChatOnEnd) {
+        this.openChatOnEnd = openChatOnEnd;
         return this;
     }
 
@@ -119,6 +136,31 @@ public class SpectatorHandler<P extends MatchPlayer> implements Listener {
     public boolean isSpectator(Entity entity) {
         return entity instanceof Player player
                 && match.getPlayer(player.getUniqueId()).map(p -> p.getRole() == Role.SPECTATOR).orElse(false);
+    }
+
+    /** Teleports the spectator to the target; from then on their compass points at the target until they pick another. */
+    public void teleport(Player spectator, Player target) {
+        spectator.teleport(target);
+        tracking.put(spectator.getUniqueId(), target.getUniqueId());
+        spectator.setCompassTarget(target.getLocation());
+    }
+
+    /** Points every tracking compass at where its target is now; drops targets that died, left or stopped spectating. */
+    private void updateCompasses() {
+        final Iterator<Map.Entry<UUID, UUID>> iterator = tracking.entrySet().iterator();
+        while (iterator.hasNext()) {
+            final Map.Entry<UUID, UUID> entry = iterator.next();
+            final Player spectator = Bukkit.getPlayer(entry.getKey());
+            final Player target = match.getPlayer(entry.getValue())
+                    .filter(p -> p.getRole() == Role.PLAYING)
+                    .flatMap(MatchPlayer::getPlayer)
+                    .orElse(null);
+            if (spectator == null || target == null || !isSpectator(spectator)) {
+                iterator.remove(); // compass keeps pointing at the last spot
+                continue;
+            }
+            spectator.setCompassTarget(target.getLocation());
+        }
     }
 
     /** Opens the teleport menu with every online player still in the match. */
@@ -176,6 +218,7 @@ public class SpectatorHandler<P extends MatchPlayer> implements Listener {
         final Player player = event.getPlayer();
         final Optional<P> matchPlayer = match.getPlayer(player.getUniqueId());
         if (matchPlayer.isEmpty() || matchPlayer.get().getRole() != Role.SPECTATOR) return;
+        if (openChatOnEnd && match.getStatus() == MatchStatus.ENDING) return; // the game's own chat handles it
 
         final MatchTeam team = teamOf(matchPlayer.get());
         final String teamPrefix = team == null ? "" : match.messages().spectatorChatTeam(team.getColor().getMiniColor(), team.getColor().name());

@@ -8,6 +8,8 @@ import dev.tqqn.referee.player.MatchPlayer;
 import dev.tqqn.referee.player.Role;
 import dev.tqqn.referee.spectator.SpectatorHandler;
 import dev.tqqn.referee.state.MatchState;
+import dev.tqqn.referee.command.MatchCommand;
+import dev.tqqn.referee.state.AbstractState;
 import dev.tqqn.referee.state.StateScope;
 import dev.tqqn.referee.status.MatchStatus;
 import dev.tqqn.referee.status.StatusPublisher;
@@ -46,6 +48,7 @@ public abstract class Match<P extends MatchPlayer> implements Listener {
     private StateScope scope;
     private BukkitTask ticker;
     private SpectatorHandler<P> spectatorHandler;
+    private MatchCommand adminCommand;
 
     private MatchStatus status = MatchStatus.NOT_JOINABLE;
 
@@ -71,6 +74,10 @@ public abstract class Match<P extends MatchPlayer> implements Listener {
         return null;
     }
 
+    protected boolean adminCommands() {
+        return true;
+    }
+
     protected StatusPublisher statusPublisher() {
         return StatusPublisher.NONE;
     }
@@ -80,6 +87,7 @@ public abstract class Match<P extends MatchPlayer> implements Listener {
         if (states.isEmpty()) throw new IllegalStateException("createStates() returned no states");
         spectatorHandler = createSpectatorHandler();
         if (spectatorHandler != null) spectatorHandler.register();
+        if (adminCommands()) commandManager.registerCommand(adminCommand = new MatchCommand(this));
         ticker = Bukkit.getScheduler().runTaskTimer(plugin, () -> getState().ifPresent(MatchState::tick), 20L, 20L);
         switchTo(0);
     }
@@ -89,6 +97,7 @@ public abstract class Match<P extends MatchPlayer> implements Listener {
         exitCurrent();
         HandlerList.unregisterAll(this);
         if (spectatorHandler != null) spectatorHandler.unregister();
+        if (adminCommand != null) commandManager.unregisterCommand(adminCommand);
     }
 
     public void nextState() {
@@ -119,6 +128,26 @@ public abstract class Match<P extends MatchPlayer> implements Listener {
             scope.close();
         }
         return current;
+    }
+
+    /** The state {@link #nextState()} would go to; empty in the last state. */
+    public Optional<MatchState> peekNextState() {
+        final int next = stateIndex + 1;
+        return stateIndex >= 0 && next < states.size() ? Optional.of(states.get(next)) : Optional.empty();
+    }
+
+    /** Goes one state back; empty (and nothing happens) in the first state. */
+    public Optional<MatchState> previousState() {
+        if (stateIndex <= 0) return Optional.empty();
+        switchTo(stateIndex - 1);
+        return getState();
+    }
+
+    /** Pauses or resumes the current state's timer. Returns whether it's frozen now. */
+    public boolean toggleFreeze() {
+        if (!(getState().orElse(null) instanceof AbstractState<?> state)) return false;
+        state.setFrozen(!state.isFrozen());
+        return state.isFrozen();
     }
 
     public Optional<MatchState> getState() {

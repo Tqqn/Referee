@@ -52,10 +52,12 @@ public class TemplateArena extends AbstractArena {
         if (!Files.isDirectory(template)) {
             return CompletableFuture.failedFuture(new IllegalStateException("Template " + template + " does not exist"));
         }
+        final Path target = worldFolder();
+        final Path dimension = dimensionFolder();   // needs the main thread, so resolve it before going async
         return CompletableFuture
                 .supplyAsync(() -> {
-                    final Path target = worldFolder();
-                    ArenaFiles.delete(target); // leftovers from a crash
+                    // Paper refuses to migrate over an old copy, so clear both locations first.
+                    deleteWorldFiles(target, dimension);
                     ArenaFiles.copy(template, target);
                     return ArenaConfig.load(target.resolve(CONFIG_FILE), getName());
                 }, ArenaFiles.async(plugin))

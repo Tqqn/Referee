@@ -4,6 +4,54 @@ All notable changes to Referee. The format follows [Keep a Changelog](https://ke
 versions follow [Semantic Versioning](https://semver.org/), so while Referee is 0.x a minor release can break things
 (marked **Breaking** below).
 
+## [0.3.3] - 2026-12-01
+### Admin commands, spectator polish and a Paper 26.3 arena fix
+
+Every match now comes with built-in admin commands to move through its states, spectators get a compass that
+follows the player they're watching, and arenas work again across restarts on Paper 26.3.
+
+### Added
+- **Admin commands:** `/referee` (alias `/ref`, permission `referee.admin`) for staff:
+  - `info`: the current state, its timer and how many players are playing or spectating
+  - `nextstate` / `skip`: skip to the next state
+  - `previousstate` / `back`: go back to the previous state
+  - `freeze`: pause or resume the current state's timer, including the lobby countdown
+  - `quickstart`: start the lobby countdown at 10 seconds, if there are enough players
+  - `forcestart`: the same, even without enough players
+
+  On by default; override `Match#adminCommands()` to return `false` to turn them off.
+- **`Match#peekNextState()`, `previousState()` and `toggleFreeze()`**, for your own commands or tools.
+- **Following compass:** after teleporting to a player through the menu, a spectator's compass points at that player
+  and follows them. `SpectatorHandler#teleport(spectator, target)` does the same from your own code.
+- **Open chat after the game:** `SpectatorHandler#setOpenChatOnEnd(true)` lets spectators use the normal chat again
+  once the match is `ENDING`. Off by default.
+
+### Fixed
+- **Arenas on Paper 26.3:** Paper 26.3 stores worlds created through the API as a dimension of the main world
+  (`worlds/<main>/dimensions/minecraft/<name>`). Referee only cleaned up the old location, so:
+  - `TemplateArena` failed to load on the next start ("Refusing to overwrite existing migrated file").
+  - `GeneratedArena` quietly reused the previous match's world instead of generating a fresh one.
+
+  Both locations are now cleared before loading and on unload.
+
+### Notes
+- If your game had its own skip, freeze or force-start commands, you can drop them in favour of `/referee`.
+- With `setOpenChatOnEnd(true)`, your game's own chat listener handles spectators again once the match is ending, so
+  make sure it doesn't cancel their messages then.
+- Already stuck with a leftover arena? Stop the server, delete `worlds/<main>/dimensions/minecraft/<arena>/` once and
+  start again; from 0.3.3 on Referee cleans it up itself.
+
+### Upgrading from 0.3.2
+```xml
+<dependency>
+  <groupId>com.github.Tqqn</groupId>
+  <artifactId>Referee</artifactId>
+  <version>0.3.3</version>
+</dependency>
+```
+
+**Full changelog:** https://github.com/Tqqn/Referee/compare/0.3.2...0.3.3
+
 ## [0.3.2] - 2026-11-15
 
 ### Added

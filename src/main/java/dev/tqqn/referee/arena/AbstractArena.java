@@ -4,12 +4,14 @@ import dev.tqqn.referee.arena.config.ArenaPoint;
 import dev.tqqn.referee.arena.internal.ArenaFiles;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.plugin.Plugin;
 
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
@@ -85,15 +87,28 @@ public abstract class AbstractArena implements Arena {
         points.putAll(loaded);
     }
 
+    /** Old layout: worlds/&lt;name&gt;. TemplateArena copies the map here; Paper migrates it on load. */
     protected Path worldFolder() {
         return Bukkit.getWorldContainer().toPath().resolve(worldName);
+    }
+
+    protected Path dimensionFolder() {
+        final Path mainWorld = Bukkit.getWorldContainer().toPath().resolve(Bukkit.getWorlds().getFirst().getName());
+        return mainWorld.resolve("dimensions").resolve(NamespacedKey.MINECRAFT).resolve(worldName.toLowerCase(Locale.ROOT));
+    }
+
+    /** Removes the world from both locations: leftovers from a crash or the last run. */
+    protected static void deleteWorldFiles(Path worldFolder, Path dimensionFolder) {
+        ArenaFiles.delete(worldFolder);
+        ArenaFiles.delete(dimensionFolder);
     }
 
     @Override
     public void unload() {
         if (world == null) return;
+        final Path dimension = dimensionFolder();
         Bukkit.unloadWorld(world, false);
         world = null;
-        ArenaFiles.delete(worldFolder());
+        deleteWorldFiles(worldFolder(), dimension);
     }
 }

@@ -13,7 +13,11 @@ import java.util.Map;
  * @author Tqqn (tqqn.dev)
  * Created on 05/11/2026
  */
-public record ArenaConfig(String name, Map<String, List<ArenaPoint>> points) {
+public record ArenaConfig(String name, Map<String, List<ArenaPoint>> points, ConfigurationSection data) {
+
+    public ArenaConfig(String name, Map<String, List<ArenaPoint>> points) {
+        this(name, points, new YamlConfiguration());
+    }
 
     public static ArenaConfig empty(String name) {
         return new ArenaConfig(name, Map.of());
@@ -40,6 +44,6 @@ public record ArenaConfig(String name, Map<String, List<ArenaPoint>> points) {
                         : raw.stream().map(r -> ArenaPoint.parse(key, r)).toList());
             }
         }
-        return new ArenaConfig(yaml.getString("name", fallbackName), Map.copyOf(points));
+        return new ArenaConfig(yaml.getString("name", fallbackName), Map.copyOf(points), yaml);
     }
 }

@@ -4,6 +4,34 @@ All notable changes to Referee. The format follows [Keep a Changelog](https://ke
 versions follow [Semantic Versioning](https://semver.org/), so while Referee is 0.x a minor release can break things
 (marked **Breaking** below).
 
+## [0.4.0] - 2026-12-17
+
+### Added
+- `dev.tqqn.referee.database`: MongoDB support.
+  - `MongoDriver` connects with `DatabaseCredentials` and pings the server, so a wrong host fails at startup.
+  - `MongoObject<K>` and `@MongoItem("collection")` map objects to documents with Gson; `initialize()` runs after every read.
+  - `read`/`readAsync` load an object, `upsertFields`/`upsertFieldsAsync` save it with a partial `$set` upsert.
+  - `close()` waits up to 5 seconds for saves still running.
+  - `DatabaseCredentials.from(section)` reads host, port, database, username and password from a config section.
+- `ArenaConfigStore`: where map configs live.
+  - `FileArenaConfigStore` reads and writes `<mapsDir>/<map>/arena.yml`.
+  - `MongoArenaConfigStore` keeps one document per map in the `maps` collection.
+  - `orElse(fallback)` reads from the fallback for maps the first store doesn't have yet, for migrating maps one at a time.
+- `TemplateArena(plugin, template, worldName, configs)` and `TemplateArena.random(plugin, mapsDir, configs)` load the map's config from a store.
+- `Arena.getData()`: the map's whole config, for a game's own keys.
+- `ArenaConfig.data()`: the config the points were parsed from.
+
+### Changed
+- `TemplateArena` reads its config through the store, keyed by the template folder's name. Without a store it reads the template's own `arena.yml`, as before.
+- `ArenaConfig.parse` accepts any `ConfigurationSection`.
+
+### Breaking
+- `Arena` has a new method, `getData()`. Classes that extend `AbstractArena` get it for free; other `Arena` implementations must add it.
+- `ArenaConfig` has a third component, `data`. The 2-argument constructor still works, but record patterns must list all three components.
+
+### Notes
+- Referee doesn't ship the MongoDB driver. Games that use it list `org.mongodb:mongodb-driver-sync:5.16.0` under `libraries` in `plugin.yml`, and Paper downloads it.
+
 ## [0.3.3] - 2026-12-01
 ### Admin commands, spectator polish and a Paper 26.3 arena fix
 

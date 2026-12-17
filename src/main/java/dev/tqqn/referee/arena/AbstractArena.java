@@ -2,10 +2,14 @@ package dev.tqqn.referee.arena;
 
 import dev.tqqn.referee.arena.config.ArenaPoint;
 import dev.tqqn.referee.arena.internal.ArenaFiles;
+import lombok.Getter;
+import lombok.Setter;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.Plugin;
 
 import java.nio.file.Path;
@@ -26,6 +30,9 @@ public abstract class AbstractArena implements Arena {
     private String name;
     private World world;
     private final Map<String, List<ArenaPoint>> points = new HashMap<>();
+    @Getter
+    @Setter
+    private ConfigurationSection data = new YamlConfiguration();
 
     protected AbstractArena(Plugin plugin, String worldName, String name) {
         this.plugin = plugin;
@@ -111,4 +118,5 @@ public abstract class AbstractArena implements Arena {
         world = null;
         deleteWorldFiles(worldFolder(), dimension);
     }
+
 }

@@ -6,7 +6,7 @@
 
     <groupId>dev.tqqn</groupId>
     <artifactId>referee</artifactId>
-    <version>0.3.2</version>
+    <version>0.4.0</version>
     <name>Referee</name>
     <description>Small state-machine framework for minigames: states, teams, lobby countdown, end flow.</description>
 
@@ -61,6 +61,13 @@
             <artifactId>Satchel</artifactId>
             <version>0.1.0</version>
             <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.mongodb</groupId>
+            <artifactId>mongodb-driver-sync</artifactId>
+            <version>5.16.0</version>
+            <scope>provided</scope>
+            <optional>true</optional>
         </dependency>
     </dependencies>
 

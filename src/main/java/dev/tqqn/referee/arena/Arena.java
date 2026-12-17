@@ -5,6 +5,7 @@ import dev.tqqn.referee.player.TeamPlayer;
 import dev.tqqn.referee.team.MatchTeam;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.configuration.ConfigurationSection;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -26,6 +27,8 @@ public interface Arena {
 
     /** All locations stored under this key, in order. Empty if none. */
     List<Location> points(String key);
+
+    ConfigurationSection getData();
 
     /** Unloads the world without saving and deletes its folder. */
     void unload();

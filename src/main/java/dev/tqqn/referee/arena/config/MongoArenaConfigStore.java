@@ -3,6 +3,8 @@ package dev.tqqn.referee.arena.config;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.ReplaceOptions;
+import com.mongodb.client.model.UpdateOptions;
+import com.mongodb.client.model.Updates;
 import dev.tqqn.referee.database.MongoDriver;
 import org.bson.Document;
 import org.bukkit.configuration.ConfigurationSection;
@@ -46,6 +48,14 @@ public final class MongoArenaConfigStore implements ArenaConfigStore {
         final Document document = new Document(plain(config));
         document.put("_id", map);
         maps.replaceOne(Filters.eq("_id", map), document, new ReplaceOptions().upsert(true));
+    }
+
+    /** One {@code $set} (or {@code $unset}): what other servers saved in the same map stays. */
+    @Override
+    public void set(String map, String path, @Nullable Object value) {
+        maps.updateOne(Filters.eq("_id", map),
+                value == null ? Updates.unset(path) : Updates.set(path, value instanceof ConfigurationSection section ? plain(section) : value),
+                new UpdateOptions().upsert(true));
     }
 
     /** Config sections to plain maps; lists, numbers and strings stay as they are. */

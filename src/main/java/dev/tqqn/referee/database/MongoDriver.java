@@ -2,20 +2,27 @@ package dev.tqqn.referee.database;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.annotations.SerializedName;
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
+import com.mongodb.client.model.Filters;
+import com.mongodb.client.model.Sorts;
 import com.mongodb.client.model.UpdateOptions;
 import dev.tqqn.referee.database.adapters.UUIDAdapter;
 import lombok.Getter;
 import org.bson.Document;
+import org.bson.conversions.Bson;
 import org.bson.json.JsonMode;
 import org.bson.json.JsonWriterSettings;
 import org.jetbrains.annotations.Nullable;
 
+import java.lang.reflect.Field;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -79,10 +86,20 @@ public final class MongoDriver {
         return CompletableFuture.supplyAsync(() -> read(type, key), executor);
     }
 
-    /** {@code $set} of every field, upserted: fields only other plugins write stay untouched. */
+    /**
+     * {@code $set} of every field, upserted: fields only other plugins write stay untouched, and so do fields marked
+     * {@link SavedSeparately}.
+     */
     public void upsertFields(MongoObject<?> object) {
         final Document document = Document.parse(gson.toJson(object));
         final Object id = document.remove("_id");   // _id can't be part of $set
+        for (Class<?> type = object.getClass(); type != Object.class; type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (!field.isAnnotationPresent(SavedSeparately.class)) continue;
+                final SerializedName name = field.getAnnotation(SerializedName.class);
+                document.remove(name != null ? name.value() : field.getName());
+            }
+        }
         collection(object.getClass()).updateOne(eq("_id", id), new Document("$set", document), new UpdateOptions().upsert(true));
     }
 
@@ -93,6 +110,38 @@ public final class MongoDriver {
                     logger.log(Level.SEVERE, "Could not save " + object.getClass().getSimpleName() + " " + object.getKey(), e);
                     return null;
                 });
+    }
+
+    /**
+     * Any update on one document, e.g. {@code Updates.inc("coins", 25)} or {@code Updates.set("camera", "T2")}.
+     * Upserts, so it works for a player who has no document yet. Completes exceptionally when the write fails, so
+     * the caller can tell "saved" from "not saved"; handle it with {@code exceptionally} or {@code handle}.
+     */
+    public CompletableFuture<Void> updateAsync(Class<?> type, Object key, Bson update) {
+        return CompletableFuture.runAsync(() -> collection(type).updateOne(eq("_id", key), update, new UpdateOptions().upsert(true)), executor);
+    }
+
+    /**
+     * The update, but only if the document matches {@code condition} at that moment, in one step on the server: true if
+     * it was applied. For spending: {@code updateIfAsync(type, key, Filters.gte("coins", 100), Updates.inc("coins", -100))}
+     * can't go below zero, even when two servers spend at once.
+     */
+    public CompletableFuture<Boolean> updateIfAsync(Class<?> type, Object key, Bson condition, Bson update) {
+        return CompletableFuture.supplyAsync(() ->
+                collection(type).updateOne(Filters.and(eq("_id", key), condition), update).getModifiedCount() == 1, executor);
+    }
+
+    /** The {@code limit} objects with the highest {@code field}, highest first: for leaderboards. */
+    public <O extends MongoObject<?>> CompletableFuture<List<O>> topAsync(Class<O> type, String field, int limit) {
+        return CompletableFuture.supplyAsync(() -> {
+            final List<O> top = new ArrayList<>();
+            for (Document document : collection(type).find(Filters.gt(field, 0)).sort(Sorts.descending(field)).limit(limit)) {
+                final O object = gson.fromJson(document.toJson(WRITER_SETTINGS), type);
+                object.initialize();
+                top.add(object);
+            }
+            return top;
+        }, executor);
     }
 
     public MongoCollection<Document> collection(Class<?> type) {
